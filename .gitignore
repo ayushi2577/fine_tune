@@ -10,6 +10,8 @@ testset/refs/
 # Private and audio files
 .env
 *token*
+*.xlsx
+*.zip
 *.wav
 *.flac
 *.mp3

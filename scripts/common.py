@@ -207,6 +207,14 @@ def _frames_db(x, sr):
     return 20 * np.log10(np.sqrt((f ** 2).mean(axis=1)) + 1e-7), n
 
 
+def even_volume(x, sr, target_db):
+    """Make all clips equally loud, without clipping."""
+    db, _ = _frames_db(x, sr)
+    active = db[db > np.percentile(db, 95) - 35]
+    gain = 10 ** ((target_db - 10 * np.log10((10 ** (active / 10)).mean())) / 20)
+    return (x * min(gain, 0.97 / max(1e-4, np.abs(x).max()))).astype("float32")
+
+
 def prepare_audio(x, sr, limits):
     """Trim, even out volume and check quality. Returns (audio, snr, reason)."""
     if sr < 16000:
@@ -227,10 +235,7 @@ def prepare_audio(x, sr, limits):
         return x, snr, "bad_length"
     if snr < limits["min_snr"]:
         return x, snr, "noisy"
-    active = db[db > loud - 35]
-    gain = 10 ** ((limits["loudness_db"] - 10 * np.log10((10 ** (active / 10)).mean())) / 20)
-    gain = min(gain, 0.97 / np.abs(x).max())
-    return (x * gain).astype("float32"), snr, None
+    return even_volume(x, sr, limits["loudness_db"]), snr, None
 
 
 # ---------------------------------------------------------------- Hugging Face files

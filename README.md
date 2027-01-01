@@ -8,7 +8,7 @@ This project improves the VoxCPM2 voice model so it speaks better Hindi and Hing
 |---|---|---|
 | [A. Setup](#part-a-setup) | Install everything | Once |
 | [B. Quick test](#part-b-quick-test) | Check that every step works | Once |
-| [C. Baseline](#part-c-baseline) | Score the original model | Once |
+| [C. Baseline](#part-c-baseline) | People rate the original model | Once |
 | [D. Prepare data](#part-d-prepare-the-data) | Download and clean 5 hours | Every run |
 | [E. Train](#part-e-train) | Train the LoRA | Every run |
 | [F. Compare and decide](#part-f-compare-and-decide) | Is the new model better? | Every run |
@@ -85,6 +85,7 @@ Run the commands **one by one**:
 python scripts/01_pick_testset.py --test
 python scripts/02_generate.py --test --name baseline
 python scripts/03_score.py --test --name baseline
+python scripts/09_review_pack.py --test --round baseline --models baseline
 python scripts/04_download.py --test
 python scripts/05_clean.py --test
 python scripts/06_build_dataset.py --test
@@ -92,7 +93,7 @@ python scripts/07_listen_page.py --test
 python scripts/08_train.py --test
 ```
 
-✅ **Done when:** all 8 commands finish without `STOPPED` or an error. A `WARNING` about too few clips is fine here.
+✅ **Done when:** all 9 commands finish without `STOPPED` or an error. A `WARNING` about too few clips is fine here.
 
 ❌ **If one fails:** fix it before going on. See [Problems](#problems-and-fixes).
 
@@ -122,18 +123,37 @@ python scripts/02_generate.py --name baseline
 python scripts/03_score.py --name baseline
 ```
 
-**4. Listen and score** (about 15 minutes)
+**4. Make the zip for people to rate**
 
-- Copy `results/baseline/listen_scores.html` to your PC and open it in a browser. [How to copy](#how-to-open-the-listening-pages)
-- Give each clip 1 (bad) to 5 (perfect) for:
-  - **Similarity:** does it sound like the same person?
-  - **Naturalness:** does it sound like a real human?
-  - **Pronunciation:** are all the words correct?
-- Click **Download results** and keep the file.
+```bash
+python scripts/09_review_pack.py --round baseline --models baseline
+```
 
-✅ **Done when:** you have written down the three average scores for Hindi and for Hinglish.
+Send `results/review_packs/review_pack_baseline.zip` to the person who runs the rating app. It has the 50 clips, the 10 original voices and 5 hidden real recordings.
 
-**If all scores are already 4.5 or more, stop here.** This training is not needed.
+**While people are rating, start [Part D](#part-d-prepare-the-data).** It does not need the scores.
+
+**5. Load the scores.** When you get the Excel file back, put it in the project folder and run:
+
+```bash
+python scripts/10_read_scores.py --file ratings.xlsx --round baseline
+```
+
+✅ **Done when:** it says `baseline is set as the score to beat`.
+
+**If it says `already reaches the target`, stop here.** This training is not needed.
+
+### How people score
+
+Each clip gets 1 (very bad) to 5 (excellent). People do not know which model they hear.
+
+| Score | Question | Importance |
+|---|---|---|
+| Similarity | Same person, speaking the same way? | 40% |
+| Naturalness | Sounds like a real human? | 30% |
+| Pronunciation | Are all Hindi and English words correct? | 30% |
+
+The hidden real recordings show what score a real human gets. The target is 4.5, or 0.2 below the real recordings if that is lower.
 
 ---
 
@@ -218,21 +238,29 @@ python scripts/03_score.py --name run1_step300 --against baseline
 
 Do the same for the other copies. Change `300` to the other step number in both commands.
 
-**3. Listen to the best copy.** Open these two pages from its folder in `results/`:
+Pick the best copy: a higher `voice_match`, lower `word_errors`, and it must sound good to you. Open its `listen_compare.html` to check. [How to copy it](#how-to-open-the-listening-pages)
 
-| Page | What you do |
+**3. Make the zip for people to rate.** Write the **best model so far first** and the **new model second**:
+
+```bash
+python scripts/09_review_pack.py --round run1 --models baseline run1_step300
+```
+
+Send `results/review_packs/review_pack_run1.zip` and wait for the Excel file.
+
+**4. Load the scores and get the decision**
+
+```bash
+python scripts/10_read_scores.py --file ratings.xlsx --round run1
+```
+
+| It says | What to do |
 |---|---|
-| `listen_compare.html` | Pick the better voice in 20 pairs. You are not told which one is new |
-| `listen_scores.html` | Give scores from 1 to 5, same as the baseline |
-
-**4. Decide.** Compare with the best model so far. Use the **first** row that matches:
-
-| Result | What to do |
-|---|---|
-| All scores are 4.5 or more, in Hindi and Hinglish | 🎉 **Stop.** Target reached |
-| Any score dropped by more than 0.1 | **Fix** the data or settings and repeat this run |
-| At least one score went up by 0.2 or more | **Go to the next run** |
-| Almost no change | **Stop.** More data is not helping |
+| `STOP ... reached the target` | 🎉 Finished |
+| `FIX` | Something got worse. Change the data or settings and repeat this run |
+| `GO ON` | The new model is better. Do the next run |
+| `NOT CLEAR` | Ask 3 or more extra people to rate |
+| `STOP: almost no change` | More data is not helping |
 
 **5. Save your best LoRA.** Copy its folder from `runs/` to a safe place. It is **not** saved on GitHub.
 
@@ -253,10 +281,10 @@ Repeat Parts D, E and F with `run2` in place of `run1`.
 Each page is one file with the audio inside. Run this **on your own PC**, not on the GPU machine:
 
 ```bash
-scp USER@GPU_MACHINE:finetune/results/baseline/listen_scores.html .
+scp USER@GPU_MACHINE:finetune/data/manifests/run1/listen_check.html .
 ```
 
-Replace `USER@GPU_MACHINE` with your login, and change the path for other pages. Then double-click the file.
+Replace `USER@GPU_MACHINE` with your login, and change the path for other files, such as the zip. Then double-click the page.
 
 ---
 
@@ -272,6 +300,7 @@ Replace `USER@GPU_MACHINE` with your login, and change the path for other pages.
 | `has no column ...` | The dataset changed. Use the names shown in the message to fix `config.yaml` |
 | Out of memory in training | In `config.yaml`, set `batch_size: 4` and `grad_accum_steps: 4` |
 | `was trained with other data or settings` | Rename the old folder, for example `runs/run1` to `runs/run1_old` |
+| `no 'Scores' tab` | Use the new Google Sheet script. In Google Sheets use **File → Download → Microsoft Excel** |
 | Download or cleaning stopped | Run the same command again. It continues |
 
 ---
@@ -281,7 +310,7 @@ Replace `USER@GPU_MACHINE` with your login, and change the path for other pages.
 | File or folder | What it is |
 |---|---|
 | `config.yaml` | All settings. Change this, not the scripts |
-| `scripts/` | The code. Scripts `00` to `08` run in order |
+| `scripts/` | The code. Scripts `00` to `10`, in the order of this page |
 | `testset/sentences.csv` | The test sentences |
 | `scripts/hinglish_words.csv` | English words to write in English letters, such as मोबाइल → mobile. You can add more |
 | `models/`, `data/`, `runs/`, `results/` | Made on the GPU machine. Never pushed to GitHub |

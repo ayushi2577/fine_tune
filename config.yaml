@@ -71,6 +71,14 @@ dataset:
   same_voice_known: 0.70     # source has speaker names
   same_voice_unknown: 0.86   # source has no speaker names (rasa)
 
+# ---------- Rating by people (review_tts app) ----------
+review:
+  real_clips: 5          # hidden real recordings, to see what a real human scores
+  loudness_db: -23
+  importance: {similarity: 0.4, naturalness: 0.3, pronunciation: 0.3}
+  target: 4.5            # or 0.2 below the real recordings, if that is lower
+  min_share_rated: 0.8   # people who rated less than this are left out
+
 listen:
   doubtful_clips: 12
   score_clips: 20
