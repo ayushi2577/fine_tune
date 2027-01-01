@@ -1,0 +1,11 @@
+# torch and VoxCPM are installed by scripts/00_setup.sh
+numpy
+scipy
+soundfile
+pyyaml
+pyarrow
+huggingface-hub
+transformers
+safetensors
+tensorboardX
+tensorboard

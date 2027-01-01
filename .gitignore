@@ -1,0 +1,19 @@
+# Big files: created on the GPU machine, never pushed
+.venv/
+models/
+data/
+runs/
+results/
+third_party/
+_test/
+testset/refs/
+# Private and audio files
+.env
+*token*
+*.wav
+*.flac
+*.mp3
+*.safetensors
+*.pth
+*.ckpt
+__pycache__/

@@ -1,0 +1,86 @@
+# All settings live here. Change this file, not the scripts.
+
+work_dir: "."            # where big folders go (models, data, runs, results)
+seed: 42
+
+models:
+  voxcpm2: openbmb/VoxCPM2
+  whisper: openai/whisper-large-v3
+  voice: microsoft/wavlm-base-plus-sv
+
+# ---------- Test set (locked once, never used for training) ----------
+testset:
+  speakers: 10           # half female, half male
+  sentences_per_speaker: 5
+  ref_seconds: [6, 15]   # length of the voice sample
+  min_snr: 30
+
+generate:
+  cfg_value: 2.0
+  inference_timesteps: 10
+
+# ---------- Data sources ----------
+sources:
+  indicvoices:
+    repo: ai4bharat/indicvoices_r
+    files: "Hindi/train-*.parquet"
+    test_files: "Hindi/test-*.parquet"
+    text: [normalized, verbatim, text]   # first one that exists is used
+    speaker: speaker_id
+    snr: snr
+    min_snr: 25
+    minutes_per_speaker: 4
+  rasa:
+    repo: ai4bharat/Rasa
+    files: "Hindi/train-*.parquet"
+    text: [text]
+    speaker: null        # no speaker column, so voices are matched by sound
+    minutes_per_speaker: null
+  mucs:
+    repo: dianavdavidson/MUCS-Hinglish   # copy of openslr.org/104
+    files: "data/train-*.parquet"
+    text: [transcript]
+    speaker: speaker_id
+    english_share: ratio_english_words
+    min_english: 0.15    # keep real Hinglish only
+    max_english: 0.70
+    minutes_per_speaker: 6
+
+# ---------- Runs: TOTAL clean hours from each source ----------
+# A run keeps all data of the run named in "include".
+# If YouTube is added later, move hours from mucs to it.
+runs:
+  run1: {include: null, hours: {indicvoices: 2, rasa: 1.5, mucs: 1.5}}
+  run2: {include: run1, hours: {indicvoices: 4, rasa: 3, mucs: 3}}
+  run3: {include: run2, hours: {indicvoices: 11, rasa: 6.5, mucs: 7.5}}
+download_extra: 1.6      # 5 clean hours need about 8 raw hours
+
+# ---------- Cleaning limits (our starting values) ----------
+clean:
+  seconds: [3, 30]
+  min_snr: 20            # our own rough estimate from the audio
+  max_clipped: 0.001
+  edge_silence: 0.15     # seconds kept at start and end
+  loudness_db: -23
+  max_mismatch_hindi: 0.10
+  max_mismatch_hinglish: 0.20
+
+dataset:
+  val_share: 0.05
+  ref_share: 0.40        # clips that get a second clip of the same voice
+  same_voice_known: 0.70     # source has speaker names
+  same_voice_unknown: 0.86   # source has no speaker names (rasa)
+
+listen:
+  doubtful_clips: 12
+  score_clips: 20
+  ab_pairs: 20
+
+# ---------- LoRA training ----------
+train:
+  passes: 3              # times the model hears all the data
+  batch_size: 8
+  grad_accum_steps: 2    # 8 x 2 = 16 clips per step
+  learning_rate: 0.0001
+  rank: 64
+  save_every: 100
